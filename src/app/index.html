@@ -482,7 +482,7 @@ input.nk{caret-color:transparent}input.nkon{box-shadow:0 0 0 2px var(--pri)!impo
 <div id="modal"><div class="dlg" id="dlg"></div></div>
 <div id="toast"></div>
 <input type="file" id="file" accept=".json,application/json" style="display:none">
-<input type="file" id="photo" accept="image/*" style="display:none">
+<input type="file" id="photo" accept="image/*" multiple style="display:none">
 <input type="file" id="impf" style="display:none">
 
 <script>
@@ -1131,6 +1131,8 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCaptur
   if(t==='pen'){if(!fd){lastPen=performance.now();PT.forEach(q=>{if(q.t==='touch')q.palm=true})}if(G){if(G.k==='drag')endDrag(true);else if(G.k==='pan'&&G.moved){const v=V();v.ox=G.ox;v.oy=G.oy}if(G.lp)clearTimeout(G.lp)}hideCtx();if(S.tool==='select'&&chipTap(p.x,p.y)){G=null;return}penDown=true;G=null;if(PENBACK&&S.tool==='select'){const pb=PENBACK;setTool(pb,false,true);hint('Pencil: '+((TOOLS.find(x=>x[0]===pb)||[0,pb])[1]))}beginOp(p.x,p.y);return}
   const me=PT.get(e.pointerId);if(penDown||(!S.fingerDraw&&performance.now()-lastPen<300)||(e.width||0)>110||(e.height||0)>110){me.palm=true;return}
   const T=TT();
+  if(T.length>=2&&!(G&&G.k==='ipinch')){const io=imgUnder(T);if(io){if(OP)cancelOp();hideCtx();let pre=null;if(G&&G.k==='drag'){pre=G.pre;const og=G.orig.get(io.id);if(og)Object.assign(io,clone(og));G=null}else if(G&&G.lp)clearTimeout(G.lp);startImgPinch(T,io,pre);return}}
+  if(G&&G.k==='ipinch')return;
   if(T.length>=2){if(OP)cancelOp();hideCtx();const pv=G&&G.k==='pinch'?G:null,t0=pv?pv.t0:(G&&G.tp0)||performance.now();if(G&&G.k==='drag')endDrag(true);else if(G&&G.lp)clearTimeout(G.lp);startPinch(T);G.t0=t0;G.nmax=Math.max(pv?pv.nmax:2,T.length);if(pv)G.mv=pv.mv;return}
   fingerDown(p.x,p.y)});
 cv.addEventListener('pointermove',e=>{const q=PT.get(e.pointerId);const p=lp(e);window.LASTMV=performance.now();
@@ -1139,6 +1141,7 @@ cv.addEventListener('pointermove',e=>{const q=PT.get(e.pointerId);const p=lp(e);
   if(q.t==='pen'){if(!q.fp)lastPen=performance.now();if(OP&&(OP.t==='pen'||OP.t==='hl')&&evs.length>1){evs.forEach(ev=>{const pp=lp(ev);moveOp(pp.x,pp.y)})}else moveOp(p.x,p.y);return}
   if(penDown||q.palm)return;
   if(G&&G.k==='pinch'){const T=TT();if(T.length>=2)pinch(T);return}
+  if(G&&G.k==='ipinch'){const T=TT();if(T.length>=2)imgPinch(T);return}
   if(G&&G.k==='drag'){dragMove(p.x,p.y);return}
   if(G&&G.k==='pan'){if(!G.moved&&Math.hypot(p.x-G.x0,p.y-G.y0)>8){G.moved=true;if(G.lp)clearTimeout(G.lp)}const v=V();v.ox=G.ox+p.x-G.x0;v.oy=G.oy+p.y-G.y0;req();return}});
 function upH(e){const q=PT.get(e.pointerId);if(!q)return;PT.delete(e.pointerId);const p=lp(e);
@@ -1146,6 +1149,7 @@ function upH(e){const q=PT.get(e.pointerId);if(!q)return;PT.delete(e.pointerId);
   if(q.palm)return;
   if(G&&G.k==='pinch'){const T=TT();if(T.length<2){const tap=S.tapGest!==false&&performance.now()-G.t0<380&&G.mv<14&&performance.now()-lastPen>900&&G.t0-lastPen>900,nm=G.nmax||2;G=T.length?{k:'done'}:null;
       if(tap){if(nm===2){undo();hint('Undo')}else if(nm===3){redo();hint('Redo')}else toggleFocus()}save();req()}return}
+  if(G&&G.k==='ipinch'){if(TT().length<2){endImgPinch();G=TT().length?{k:'done'}:null}return}
   if(G&&G.k==='done'){if(!TT().length)G=null;return}
   if(G&&G.k==='drag'){const tap=!G.moved&&performance.now()-G.tp0<450,x0=G.x0,y0=G.y0;endDrag(tap);if(tap)fingerTap(x0,y0);return}
   if(G&&G.k==='pan'){if(G.lp)clearTimeout(G.lp);const tap=!G.moved&&!G.lpDone&&performance.now()-G.tp0<450;G=null;save();req();if(tap)fingerTap(p.x,p.y);return}}
@@ -1158,6 +1162,7 @@ function hideCtx(){const m=$('#ctx');if(m)m.classList.remove('show')}
 cv.addEventListener('pointerup',upH);cv.addEventListener('pointercancel',upH);
 function fingerDown(sx,sy){const v=V();hideCtx();G={k:'pan',x0:sx,y0:sy,ox:v.ox,oy:v.oy,moved:false,tp0:performance.now()};const f=fingerHit(sx,sy);
   if(!f.obj&&!f.area){const g0=G;G.lp=setTimeout(()=>{if(G===g0&&!G.moved){g0.lpDone=true;showCtx(g0.x0,g0.y0)}},550)}
+  {const so=f.obj||f.area;if(so&&SEL.has(so.id)&&!so.lock&&!S.lockAll&&S.tool==='select'){if(G.lp)clearTimeout(G.lp);startDrag(so,sx,sy);G.tp0=performance.now();return}}
   if(!S.hand||S.lockAll)return;
   if(f.obj){startDrag(f.obj,sx,sy);G.tp0=performance.now();return}
   if(f.area&&!S.lockAll){const g0=G;G.lp=setTimeout(()=>{if(G===g0&&!G.moved){const v2=V();v2.ox=g0.ox;v2.oy=g0.oy;startDrag(f.area,g0.x0,g0.y0);G.tp0=-1e9;hint('Diangkat — geser dengan jari');req()}},420)}}
@@ -1219,6 +1224,14 @@ function moveGroup(st,w,sx,sy){const g=byId(st.grab),n=st.ids?st.ids.size:SEL.si
   GUIDES=null;if(S.guides!==false&&!(og&&og.t==='blk'&&og.host)){let ax={x:true,y:true};if(lnkN&&og&&og.t==='wall'&&st.orig.size===1){const L0=D(og.a,og.b)||1,nx=-(og.b.y-og.a.y)/L0,ny=(og.b.x-og.a.x)/L0;ax={x:Math.abs(nx)>.99,y:Math.abs(ny)>.99}}if(snapMark)ax={x:false,y:false};const r=guideSnap(st,dx,dy,ax);dx=r.dx;dy=r.dy;GUIDES=r.g}
   st.orig.forEach((orig,id)=>{const ob=byId(id);if(!ob)return;if(ob.t==='blk'&&ob.host)return;Object.assign(ob,clone(orig));xform(ob,p=>({x:p.x+dx,y:p.y+dy}),{})});linkPull(st.wsnap,null,st.lnk);
   setRead(sx,sy,'Δ '+fmtL(Math.hypot(dx,dy))+' '+uLbl())}
+/* ---------- foto: geser/cubit/putar dengan jari (seperti Notability) ---------- */
+function imgUnder(T){const o=sel1();if(!o||o.t!=='img'||o.lock||S.lockAll)return null;const tol=30/K();const on=q=>hitObj(o,s2w(q.x,q.y),tol);const c={x:(T[0].x+T[1].x)/2,y:(T[0].y+T[1].y)/2};return on(T[0])||on(T[1])||on(c)?o:null}
+function startImgPinch(T,o,pre){const[a,b]=T,c={x:(a.x+b.x)/2,y:(a.y+b.y)/2};G={k:'ipinch',id:o.id,orig:clone(o),d0:Math.hypot(b.x-a.x,b.y-a.y)||1,a0:Math.atan2(b.y-a.y,b.x-a.x),c0w:s2w(c.x,c.y),pre:pre||JSON.stringify(PG().objs),t0:performance.now(),mv:0}}
+function imgPinch(T){const[a,b]=T,o=byId(G.id);if(!o)return;const d=Math.hypot(b.x-a.x,b.y-a.y),c={x:(a.x+b.x)/2,y:(a.y+b.y)/2},cw=s2w(c.x,c.y),O=G.orig;
+  const f=clamp(d/G.d0,.05,40);let da=Math.atan2(b.y-a.y,b.x-a.x)-G.a0;let rot=O.rot-da*180/Math.PI;const sn=Math.round(rot/90)*90;if(Math.abs(rot-sn)<4){da+=(rot-sn)*Math.PI/180;rot=sn}
+  const vx=(O.p.x-G.c0w.x)*f,vy=(O.p.y-G.c0w.y)*f,co=Math.cos(da),si=Math.sin(da);o.p={x:cw.x+vx*co-vy*si,y:cw.y+vx*si+vy*co};o.w=O.w*f;o.h=O.h*f;o.rot=((rot%360)+360)%360;if(o.rot>180)o.rot-=360;
+  G.mv=Math.max(G.mv,Math.abs(d-G.d0),Math.abs(da)*100);setRead(c.x,c.y,Math.round(f*100)+'%'+(Math.abs(o.rot)>.05?'  ∠ '+Math.round(o.rot)+'°':''));req()}
+function endImgPinch(){const g=G;readout=null;if(!g)return;if(JSON.stringify(PG().objs)!==g.pre){pushUndo(g.pre);commit()}if(S.tool==='select')showSelPanel();req()}
 function startPinch(T){const[a,b]=T;const v=V();G={k:'pinch',d0:Math.hypot(b.x-a.x,b.y-a.y)||1,c0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},z0:v.z,ox:v.ox,oy:v.oy,t0:performance.now(),mv:0}}
 function pinch(T){const[a,b]=T;const d=Math.hypot(b.x-a.x,b.y-a.y),c={x:(a.x+b.x)/2,y:(a.y+b.y)/2},v=V();
   const z=clamp(G.z0*d/G.d0,0.15,80),f=z/G.z0;v.z=z;v.ox=c.x-(G.c0.x-G.ox)*f;v.oy=c.y-(G.c0.y-G.oy)*f;
@@ -1471,7 +1484,7 @@ function qedOpen(h){const q=$('#qed'),o=h.cg.o,nm={j1:h.cg.J?h.cg.J.l1:'Jarak',j
     const g=GEO.get(ob.host);if(ob.host&&g)ob.at=clamp(ob.at,ob.w/2,Math.max(ob.w/2,g.L-ob.w/2));commit();showSelPanel();hint(nm+' → '+fmtL(nv)+' '+uLbl())};
   if(nkUse()&&inpE.classList.contains('nk'))nkOpen(inpE);else{inpE.focus();inpE.select()}}
 /* ---------- panel: model + 3 gaya ---------- */
-const APPV='14.9';const QTOG={sd:'Tampilkan ukuran',nl:'Label kode & ukuran',wlnk:'Tarik dinding yang tersambung'};
+const APPV='15';const QTOG={sd:'Tampilkan ukuran',nl:'Label kode & ukuran',wlnk:'Tarik dinding yang tersambung'};
 let QTAB='';
 function panelMode(){const m=S.pnl==='side'||S.pnl==='left'||!S.pnl?'side':'bar';if(S.tool!=='select'&&S.tool!=='eraser')return'bar';if(window.innerWidth<760)return'bar';return m}
 function tidyPanel2(P,mode){const N=[...P.childNodes].filter(n=>n.nodeType===1||(n.nodeType===3&&n.textContent.trim()));if(!N.length)return;
@@ -1984,6 +1997,7 @@ function menuDialog(){const seg=(nm,cur,L)=>`<span class="seg">${L.map(([v,t])=>
    <div class="sr"><span>Panel objek</span>${seg('pnm',S.pnl==='left'?'left':S.pnl==='bar'||S.pnl==='tab'||S.pnl==='simple'?'bar':'side',[['left','Kiri'],['side','Kanan'],['bar','Bawah']])}</div>
    <div class="sr"><span>Angka ukuran di gambar<small>Ketuk angkanya untuk mengubah</small></span>${swc('cdm',S.cdim!==false)}</div>
    <div class="sr"><span>Garis bantu meluruskan<small>Saat menggambar & menggeser objek</small></span>${swc('gdm',S.guides!==false)}</div>
+   <div class="sr"><span>Foto baru di lembar baru<small>Otomatis tambah lembar saat menambah foto</small></span>${swc('fpg',S.photoPage!==false)}</div>
    <div class="sr"><span>Label panjang garis</span>${swc('sl',!!S.showLen)}</div>
    <div class="sr"><span>Ketuk 2/3 jari = Undo/Redo</span>${swc('tg',S.tapGest!==false)}</div>
   </div>
@@ -1999,7 +2013,7 @@ function menuDialog(){const seg=(nm,cur,L)=>`<span class="seg">${L.map(([v,t])=>
    <button data-d="imp"><b>Pulihkan dari cadangan…</b><small>Buka file .json cadangan</small></button>
    ${window.DS_NATIVE?'<button data-d="acct"><b>☁ Akun sinkron & kunci API</b><small>Masuk agar proyek muncul di semua perangkat · tulisan tangan → font</small></button>':''}<button data-d="help"><b>Cara pakai</b><small>Gerakan jari & Pencil</small></button></div>
   <div class="acts"><button class="btn pri" data-d="ok">Tutup</button></div>`,{acct:()=>window.DS_NATIVE.accountDialog({openDlg,closeDlg,toast,esc,$}),
-  ok:()=>{const n=$('#pj').value.trim();if(n)P.name=n;const rv=nm=>(document.querySelector(`.dlg input[name=${nm}]:checked`)||{}).value;S.unit=rv('un')||S.unit;S.tapGest=$('#tg').checked;S.nkp=rv('nkm')||'app';S.pnl=rv('pnm')||'side';S.cdim=$('#cdm').checked;S.showLen=$('#sl').checked;S.guides=$('#gdm').checked;closeDlg();renderOpts();renderPages();cloudMeta();commit()},
+  ok:()=>{const n=$('#pj').value.trim();if(n)P.name=n;const rv=nm=>(document.querySelector(`.dlg input[name=${nm}]:checked`)||{}).value;S.unit=rv('un')||S.unit;S.tapGest=$('#tg').checked;S.nkp=rv('nkm')||'app';S.pnl=rv('pnm')||'side';S.cdim=$('#cdm').checked;S.showLen=$('#sl').checked;S.photoPage=$('#fpg').checked;S.guides=$('#gdm').checked;closeDlg();renderOpts();renderPages();cloudMeta();commit()},
   proj:()=>{closeDlg();showHome()},page:()=>pageDialog(PG()),kop:kopDialog,ds:dimStyleDialog,exp:exportDialog,bk:backupDialog,imp:()=>$('#file').click(),impx:()=>{closeDlg();$('#impf').click()},help:helpDlg})}
 function backupDialog(){openDlg(`<h2>Cadangkan ke iCloud / Google Drive</h2>
   <p>Membuat satu file berisi <b>semua proyek, halaman, foto, template KOP & gaya</b>. Setelah menekan tombol, iPad menampilkan lembar bagikan:</p>
@@ -2697,17 +2711,22 @@ function homeMenu(){openDlg(`<h2>Denah Skala</h2><div class="list">
    x:closeDlg,bk:backupDialog,imp:()=>$('#file').click(),acct:()=>window.DS_NATIVE.accountDialog({openDlg,closeDlg,toast,esc,$}),ds:dimStyleDialog,help:helpDlg})}
 
 /* ---------- photo insert ---------- */
-$('#photo').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Memuat foto…');
-  try{const url=URL.createObjectURL(f);const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
-    const mx=2400,s=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+$('#photo').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;toast(files.length>1?'Memuat '+files.length+' foto…':'Memuat foto…');
+  if(S.tool!=='select')setTool('select');pushUndo();let last=null,nNew=0;
+  for(const f of files){try{const url=URL.createObjectURL(f);const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+    const mx=2400,s2=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s2);c.height=Math.round(im.naturalHeight*s2);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
     const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));const iid=uid();await IDB.put(iid,blob);
     const e2={el:new Image(),ok:false};e2.el.onload=()=>{e2.ok=true;req()};e2.el.src=URL.createObjectURL(blob);IMG.set(iid,e2);
-    const ctr=s2w(CW/2,CH/2),ww=(Math.min(CW,CH)*0.55)/K();if(S.tool!=='select')setTool('select');
-    pushUndo();const o=add({t:'img',iid,p:ctr,w:ww,h:ww*c.height/c.width,rot:0,op:1,lock:false});SEL.clear();SEL.add(o.id);commit();showSelPanel();
-    hint('Tarik sudut untuk ubah ukuran · Kalibrasi skala · Kunci lalu tulis di atasnya');
-    if(ASSETS){try{const r=await ASSETS.upload(blob,{type:'image/jpeg'});o.aid=r.id;commit()}catch(_){}}}
-  catch(err){toast('Foto gagal dimuat')}});
+    let ctr,ww;const auto=S.photoPage!==false;
+    if(auto){const cur=PG(),busy=cur.objs.some(o=>!o.ev);if(busy||last){const np=newPage(('Foto '+(P.pages.filter(p=>/^Foto \d+/.test(p.name)).length+1)),cur.paper,cur.orient,cur.scale);P.pages.splice(P.cur+1,0,np);if(allMode())syncViews();P.cur=P.cur+1;if(!np.view)np.view={...(P.pages[P.cur-1].view||{z:1,ox:0,oy:0})};nNew++}
+      const pg=PG(),[PW,PH]=pdim(pg),sc=pg.scale,ar=c.height/c.width,mw=PW*.9*sc,mh=(PH-40)*.9*sc;ww=Math.min(mw,mh/ar);ctr={x:PW*sc/2,y:(PH-40)*sc/2+6*sc}}
+    else{ctr=s2w(CW/2,CH/2);ww=(Math.min(CW,CH)*0.55)/K()}
+    const o=add({t:'img',iid,p:ctr,w:ww,h:ww*c.height/c.width,rot:0,op:1,lock:false});last=o;
+    if(ASSETS){ASSETS.upload(blob,{type:'image/jpeg'}).then(r=>{o.aid=r.id;commit()}).catch(()=>{})}}
+  catch(err){toast('Foto gagal dimuat: '+(f.name||''))}}
+  if(!last)return;if(nNew&&!allMode())fit();else if(nNew){const L=syncViews();const v=PG().view;if(v)v.oy=60}if(!PG().view)fit();SEL.clear();SEL.add(last.id);commit();renderTop();renderPages&&renderPages();renderOpts();showSelPanel();
+  hint((nNew?nNew+' lembar baru dibuat · ':'')+'Geser dengan jari · cubit 2 jari untuk ubah ukuran & putar')});
 
 /* ---------- handwriting → font ---------- */
 let SAMPLE=null;const HW={grp:[],timer:0,busy:false};
@@ -2915,7 +2934,7 @@ async function capsInit(){try{if(!window.claude||!window.claude.use)return;
 function needBackup(){return IDX.list.some(e=>(e.u||0)>(S.lastBackup||0))&&Date.now()-(S.lastBackup||0)>3*864e5&&IDX.list.some(e=>(e.n||0)>0)&&PG().objs.length>0}
 function status(){const pg=PG();if(!pg||!pg.view)return;{const bc=$('#backchip');if(bc){const sp=pg.sheet&&P.pages.find(p=>p.id===pg.src);bc.classList.toggle('show',!!sp);if(sp)bc.textContent='‹ '+sp.name}}const[PW,PH]=pdim(pg);
   const tt=$('#top .ttl');if(tt)tt.innerHTML=`<b>${esc(P.name)}</b><small>${esc(pg.name)} · ${pg.paper==='Custom'?'Custom':pg.paper} · 1:${pg.scale}</small>`;
-  $('#status').innerHTML=`<span id="vtag">v14.9</span><span>${pg.paper==='Custom'?r1(PW)+'×'+r1(PH)+' mm':pg.paper} · Skala <b>1 : ${pg.scale}</b></span><span>Area ≈ ${fmtL(PW*pg.scale)} × ${fmtL(PH*pg.scale)} ${esc(uLbl())}</span><span>Zoom ${Math.round(pg.view.z/3.78*100)}%</span>${SEL.size?`<span>${SEL.size} dipilih</span>`:''}<span id="cloud">${LAST_SAVE?'✓ Disimpan '+hhmm(LAST_SAVE)+' · ':''}${CL.st}</span>${needBackup()?'<button class="chip" data-a="backup" style="height:22px;font-size:11px;padding:0 8px">⚠ Cadangkan</button>':''}`}
+  $('#status').innerHTML=`<span id="vtag">v15</span><span>${pg.paper==='Custom'?r1(PW)+'×'+r1(PH)+' mm':pg.paper} · Skala <b>1 : ${pg.scale}</b></span><span>Area ≈ ${fmtL(PW*pg.scale)} × ${fmtL(PH*pg.scale)} ${esc(uLbl())}</span><span>Zoom ${Math.round(pg.view.z/3.78*100)}%</span>${SEL.size?`<span>${SEL.size} dipilih</span>`:''}<span id="cloud">${LAST_SAVE?'✓ Disimpan '+hhmm(LAST_SAVE)+' · ':''}${CL.st}</span>${needBackup()?'<button class="chip" data-a="backup" style="height:22px;font-size:11px;padding:0 8px">⚠ Cadangkan</button>':''}`}
 function focusIn(q,sel){const i=$(q);if(!i)return;if(i.classList.contains('nk'))return nkOpen(i);try{i.focus({preventScroll:true})}catch(_){try{i.focus()}catch(__){}}if(sel)setTimeout(()=>{try{i.select()}catch(_){}},40)}
 let hT=0;function hint(s){const h=$('#hint');h.textContent=s;h.classList.add('show');clearTimeout(hT);hT=setTimeout(()=>h.classList.remove('show'),2800)}
 let tT=0;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2600)}
